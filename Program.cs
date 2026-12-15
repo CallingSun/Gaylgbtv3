@@ -1,30 +1,52 @@
 using System;
 using System.Windows.Forms;
-using System.Data.SqlClient;
+using QuanLyThuVien.Class;
+using QuanLyThuVien.Forms;
+
 namespace QuanLyThuVien
 {
-    internal static class Program
+    static class Program
     {
         [STAThread]
-        private static void Main()
+        static void Main()
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+
+            Application.ThreadException += new System.Threading.ThreadExceptionEventHandler(BaoLoi);
+
+            try
+            {
+                Functions.Connect();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Không kết nối được cơ sở dữ liệu.\n" +
+                    "Hãy kiểm tra SQL Server đã chạy và chuỗi kết nối trong App.config.\n\nChi tiết: " + ex.Message,
+                    "Quản Lí Thư Viện", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
             while (true)
             {
-                Functions db;
-                using (FrmLogin f = new FrmLogin())
+                using (frmDangNhap dangNhap = new frmDangNhap())
                 {
-                    if (f.ShowDialog() != DialogResult.OK) return;
-                    db = f.Database;
+                    if (dangNhap.ShowDialog() != DialogResult.OK)
+                        break;
                 }
-                using (FrmMain main = new FrmMain(db))
-                {
-                    Application.Run(main);
-                    SqlConnection.ClearAllPools();
-                    if (!main.DangXuat) return;
-                }
+                frmMain main = new frmMain();
+                Application.Run(main);
+                if (!main.DangXuat)
+                    break;
             }
+
+            Functions.Disconnect();
+        }
+
+        static void BaoLoi(object sender, System.Threading.ThreadExceptionEventArgs e)
+        {
+            MessageBox.Show("Đã xảy ra lỗi: " + e.Exception.Message, "Quản Lí Thư Viện",
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 }

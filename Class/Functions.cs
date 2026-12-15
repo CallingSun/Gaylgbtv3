@@ -1,255 +1,226 @@
 using System;
+using System.Configuration;
 using System.Data;
 using System.Data.SqlClient;
+using System.Drawing;
 using System.Security.Cryptography;
+using System.Text;
+using System.Windows.Forms;
 
-namespace QuanLyThuVien
+namespace QuanLyThuVien.Class
 {
-    internal sealed class Functions
+    class Functions
     {
-        private readonly string connectionString;
-        private readonly string tenUser;
+        public static SqlConnection Conn;
 
-        public string HoTen { get; private set; }
-        public string VaiTro { get; private set; }
+        public static string TenDangNhap = "";
+        public static string MaNV = "";
+        public static string HoTenNV = "";
+        public static string MaVT = "";
+        public static string TenVT = "";
 
-        private Functions(string connectionString, string tenUser, string hoTen, string vaiTro)
+        public const int SoSachToiDa = 5;
+        public const int SoNgayMuon = 14;
+        public const int SoNgayMuonToiDa = 30;
+        public const int SoLanGiaHanToiDa = 2;
+        public const int SoNgayGiaHan = 7;
+
+        public static readonly Color MauXanh = Color.FromArgb(41, 43, 116);
+        public static readonly Color MauDo = Color.FromArgb(192, 57, 43);
+
+        public static void Connect()
         {
-            this.connectionString = connectionString;
-            this.tenUser = tenUser;
-            HoTen = hoTen;
-            VaiTro = vaiTro;
+            Conn = new SqlConnection(ConfigurationManager.ConnectionStrings["QLThuVien"].ConnectionString);
+            Conn.Open();
         }
 
-        public static Functions DangNhap(string connectionString, string tenUser, string matKhau)
+        public static void Disconnect()
         {
-            const string sql = @"SELECT t.TenUser, n.HoTen, t.MaVT, t.MuoiMatKhau, t.BamMatKhau
-                                 FROM dbo.TaiKhoan t JOIN dbo.NhanVien n ON n.MaNV=t.MaNV
-                                 WHERE t.TenUser=@TenUser AND t.HoatDong=1 AND n.HoatDong=1";
-            using (SqlConnection cn = new SqlConnection(connectionString))
-            using (SqlCommand cmd = new SqlCommand(sql, cn))
+            if (Conn != null && Conn.State == ConnectionState.Open)
             {
-                cmd.Parameters.Add("@TenUser", SqlDbType.NVarChar, 128).Value = tenUser;
-                cn.Open();
-                using (SqlDataReader reader = cmd.ExecuteReader())
-                {
-                    if (!reader.Read() ||
-                        !KiemTraMatKhau(matKhau, (byte[])reader["MuoiMatKhau"], (byte[])reader["BamMatKhau"]))
-                        throw new UnauthorizedAccessException("Tên đăng nhập hoặc mật khẩu chưa đúng, hoặc tài khoản không còn hoạt động.");
-
-                    return new Functions(connectionString, reader.GetString(0), reader.GetString(1), reader.GetString(2));
-                }
+                Conn.Close();
+                Conn.Dispose();
+                Conn = null;
             }
         }
 
-        public static void TaoMatKhau(string matKhau, out byte[] muoi, out byte[] bam)
+        private static SqlCommand TaoLenh(string sql, SqlTransaction tran, SqlParameter[] thamSo)
         {
-            muoi = new byte[16];
-            using (RandomNumberGenerator rng = RandomNumberGenerator.Create())
-                rng.GetBytes(muoi);
-            bam = BamMatKhau(matKhau, muoi);
+            SqlCommand cmd = new SqlCommand(sql, Conn, tran);
+            if (thamSo != null)
+                cmd.Parameters.AddRange(thamSo);
+            return cmd;
         }
 
-        private static byte[] BamMatKhau(string matKhau, byte[] muoi)
+        public static DataTable GetDataToTable(string sql, params SqlParameter[] thamSo)
         {
-            using (var pbkdf = new Rfc2898DeriveBytes(matKhau, muoi, 120000, HashAlgorithmName.SHA256))
-                return pbkdf.GetBytes(32);
-        }
-
-        private static bool KiemTraMatKhau(string matKhau, byte[] muoi, byte[] bam)
-        {
-            byte[] ketQua = BamMatKhau(matKhau, muoi);
-            int khac = 0;
-            for (int i = 0; i < ketQua.Length; i++)
-                khac |= ketQua[i] ^ bam[i];
-            return khac == 0;
-        }
-
-        public bool CoQuyen(string ma)
-        {
-            if (VaiTro == "ADMIN" || ma == "TRACUU") return true;
-            switch (VaiTro)
+            using (SqlCommand cmd = TaoLenh(sql, null, thamSo))
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
             {
-                case "BOSUNG":
-                    return ma == "BOSUNG";
+                DataTable tbl = new DataTable();
+                da.Fill(tbl);
+                return tbl;
+            }
+        }
+
+        public static string GetFieldValues(string sql, params SqlParameter[] thamSo)
+        {
+            using (SqlCommand cmd = TaoLenh(sql, null, thamSo))
+            {
+                object kq = cmd.ExecuteScalar();
+                return (kq == null || kq == DBNull.Value) ? "" : kq.ToString();
+            }
+        }
+
+        public static bool CheckKey(string sql, params SqlParameter[] thamSo)
+        {
+            return GetDataToTable(sql, thamSo).Rows.Count > 0;
+        }
+
+        public static bool RunSql(string sql, params SqlParameter[] thamSo)
+        {
+            try
+            {
+                using (SqlCommand cmd = TaoLenh(sql, null, thamSo))
+                    cmd.ExecuteNonQuery();
+                return true;
+            }
+            catch (SqlException ex)
+            {
+                MessageBox.Show("Không lưu được dữ liệu.\n" + ex.Message, "Lỗi",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return false;
+            }
+        }
+
+        public static bool RunSqlDel(string sql, params SqlParameter[] thamSo)
+        {
+            try
+            {
+                using (SqlCommand cmd = TaoLenh(sql, null, thamSo))
+                    cmd.ExecuteNonQuery();
+                return true;
+            }
+            catch (SqlException ex)
+            {
+                if (ex.Number == 547)
+                    MessageBox.Show("Dữ liệu này đang được sử dụng ở nơi khác nên không thể xóa.\n" +
+                        "Hãy bỏ chọn ô \"Đang sử dụng / Đang hoạt động\" để ngừng sử dụng thay vì xóa.",
+                        "Không thể xóa", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                else
+                    MessageBox.Show("Không xóa được dữ liệu.\n" + ex.Message, "Lỗi",
+                        MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return false;
+            }
+        }
+
+        public static void FillCombo(string sql, ComboBox cbo, string cotMa, string cotTen)
+        {
+            cbo.DataSource = GetDataToTable(sql);
+            cbo.ValueMember = cotMa;
+            cbo.DisplayMember = cotTen;
+        }
+
+        public static int RunSqlTran(SqlTransaction tran, string sql, params SqlParameter[] thamSo)
+        {
+            using (SqlCommand cmd = TaoLenh(sql, tran, thamSo))
+                return cmd.ExecuteNonQuery();
+        }
+
+        public static string GetFieldValuesTran(SqlTransaction tran, string sql, params SqlParameter[] thamSo)
+        {
+            using (SqlCommand cmd = TaoLenh(sql, tran, thamSo))
+            {
+                object kq = cmd.ExecuteScalar();
+                return (kq == null || kq == DBNull.Value) ? "" : kq.ToString();
+            }
+        }
+
+        public static bool CoQuyen(string chucNang)
+        {
+            switch (MaVT)
+            {
+                case "ADMIN":
+                    return true;
                 case "THUTHU":
-                    return ma == "DOCGIA" || ma == "MUON" || ma == "TRA" ||
-                           ma == "GIAHAN" || ma == "THUPHAT" || ma == "XEMPHI";
+                    return chucNang == "DOCGIA" || chucNang == "MUONTRA" || chucNang == "THUPHAT"
+                        || chucNang == "XEMSACH" || chucNang == "XEMPHAT";
+                case "BOSUNG":
+                    return chucNang == "SACH" || chucNang == "XEMSACH";
                 case "THONGKE":
-                    return ma == "BAOCAO" || ma == "XEMPHI";
+                    return chucNang == "BAOCAO" || chucNang == "XEMSACH" || chucNang == "XEMPHAT";
                 default:
                     return false;
             }
         }
 
-        public void KiemTraQuyen(string ma)
+        public static bool KiemTraQuyen(string chucNang)
         {
-            if (!CoQuyen(ma))
-                throw new InvalidOperationException("Tài khoản không có quyền thực hiện chức năng này.");
+            if (CoQuyen(chucNang)) return true;
+            MessageBox.Show("Tài khoản " + TenDangNhap + " (" + TenVT + ") không có quyền thực hiện chức năng này.",
+                "Không có quyền", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return false;
         }
 
-        public DataSet Doc(string thuTuc, params SqlParameter[] thamSo)
+        public static string MaHoaMatKhau(string matKhau)
         {
-            return ThucHien("dbo." + thuTuc, CommandType.StoredProcedure, thamSo);
-        }
-
-        public DataTable PhieuMuonTra(bool tra, int? maPhieu = null)
-        {
-            KiemTraQuyen("XEMPHI");
-            const string sql = @"
-                DECLARE @NV varchar(15);
-                EXEC dbo.usp_KiemTraQuyen 'XEMPHI', @NV OUTPUT;
-                SELECT CASE WHEN @Tra=1 THEN v.MaPT ELSE v.MaPM END AS MaPhieu,
-                       CASE WHEN @Tra=1 THEN v.NgayTra ELSE v.NgayMuon END AS NgayLap,
-                       v.MaPM, v.MaDG, v.HoTen, n.HoTen AS NhanVien, v.NgayMuon,
-                       v.MaBanSao, v.TenSach, v.HanTra, v.NgayTra,
-                       CASE v.KetQua WHEN 'HONG' THEN N'Hỏng' WHEN 'MAT' THEN N'Mất'
-                            WHEN 'TOT' THEN N'Tốt' ELSE N'Đang mượn' END AS KetQua,
-                       CAST(0 AS decimal(12,0)) AS Phi
-                FROM dbo.v_LuotMuon v
-                JOIN dbo.PhieuMuon m ON m.MaPM=v.MaPM
-                LEFT JOIN dbo.PhieuTra t ON t.MaPT=v.MaPT
-                JOIN dbo.NhanVien n ON n.MaNV=CASE WHEN @Tra=1 THEN t.MaNV ELSE m.MaNV END
-                WHERE (@Tra=0 AND (@Ma IS NULL OR v.MaPM=@Ma))
-                   OR (@Tra=1 AND v.MaPT IS NOT NULL AND (@Ma IS NULL OR v.MaPT=@Ma))
-                ORDER BY NgayLap DESC, MaPhieu DESC, v.MaCT";
-            return ThucHien(sql, CommandType.Text, P("@Tra", tra),
-                new SqlParameter("@Ma", SqlDbType.Int) { Value = (object)maPhieu ?? DBNull.Value }).Tables[0];
-        }
-
-        // Mỗi dòng TienPhat tương ứng với một bản sao đã trả và một lần thu.
-        public DataTable HoaDon(int? maCT = null)
-        {
-            KiemTraQuyen("XEMPHI");
-            const string sql = @"
-                DECLARE @NV varchar(15);
-                EXEC dbo.usp_KiemTraQuyen 'XEMPHI', @NV OUTPUT;
-                SELECT f.MaCT, v.MaPM, v.MaPT, v.MaDG, v.HoTen, v.TenSach, v.MaBanSao,
-                       v.HanTra, v.NgayTra, f.SoNgayTre, f.PhatTre, f.PhatSuCo, v.TongPhat,
-                       CASE v.KetQua WHEN 'HONG' THEN N'Hỏng' WHEN 'MAT' THEN N'Mất'
-                            ELSE N'Tốt' END AS TinhTrangSach,
-                       CASE WHEN f.NgayThu IS NULL THEN N'Chưa thu' ELSE N'Đã thu' END AS TrangThai,
-                       f.NgayThu, n.HoTen AS NguoiThu
-                FROM dbo.TienPhat f
-                JOIN dbo.v_LuotMuon v ON v.MaCT=f.MaCT
-                LEFT JOIN dbo.NhanVien n ON n.MaNV=f.MaNVThu
-                WHERE @MaCT IS NULL OR f.MaCT=@MaCT
-                ORDER BY CASE WHEN f.NgayThu IS NULL THEN 0 ELSE 1 END, v.MaPM DESC, f.MaCT DESC";
-            var ma = new SqlParameter("@MaCT", SqlDbType.Int) { Value = (object)maCT ?? DBNull.Value };
-            return ThucHien(sql, CommandType.Text, ma).Tables[0];
-        }
-
-        public void ThuPhat(int maCT)
-        {
-            KiemTraQuyen("THUPHAT");
-            Doc("usp_ThuPhat", P("@MaCT", maCT));
-        }
-
-        public DataSet BaoCao(DateTime tuNgay, DateTime denNgay)
-        {
-            KiemTraQuyen("BAOCAO");
-            if (tuNgay.Date > denNgay.Date || denNgay.Date > DateTime.Today)
-                throw new InvalidOperationException("Chọn khoảng ngày hợp lệ đến hết hôm nay.");
-
-            // Tính theo ngày thu thực tế. Khoản chưa thu có NgayThu là NULL.
-            const string sql = @"
-                DECLARE @NV varchar(15);
-                EXEC dbo.usp_KiemTraQuyen 'BAOCAO', @NV OUTPUT;
-                -- Mỗi nghiệp vụ có ngày phát sinh riêng. Cộng theo ngày để tránh nhân số tiền.
-                WITH GiaoDich(Ngay, PhieuMuon, BanMuon, PhieuTra, BanTra, HoaDon, Tre, Hong, Mat) AS (
-                    SELECT p.NgayMuon, COUNT(DISTINCT p.MaPM), COUNT(*), 0, 0, 0, 0, 0, 0
-                    FROM dbo.PhieuMuon p JOIN dbo.ChiTietMuon c ON c.MaPM=p.MaPM
-                    WHERE p.NgayMuon BETWEEN @TuNgay AND @DenNgay GROUP BY p.NgayMuon
-                    UNION ALL
-                    SELECT p.NgayTra, 0, 0, COUNT(DISTINCT p.MaPT), COUNT(*), 0, 0, 0, 0
-                    FROM dbo.PhieuTra p JOIN dbo.ChiTietTra c ON c.MaPT=p.MaPT
-                    WHERE p.NgayTra BETWEEN @TuNgay AND @DenNgay GROUP BY p.NgayTra
-                    UNION ALL
-                    SELECT f.NgayThu, 0, 0, 0, 0, 1, f.PhatTre,
-                           CASE WHEN t.KetQua='HONG' THEN f.PhatSuCo ELSE 0 END,
-                           CASE WHEN t.KetQua='MAT' THEN f.PhatSuCo ELSE 0 END
-                    FROM dbo.TienPhat f JOIN dbo.ChiTietTra t ON t.MaCT=f.MaCT
-                    WHERE f.NgayThu BETWEEN @TuNgay AND @DenNgay
-                )
-                SELECT Ngay AS NgayThu, SUM(PhieuMuon) AS SoPhieuMuon, SUM(BanMuon) AS SoBanMuon,
-                       SUM(PhieuTra) AS SoPhieuTra, SUM(BanTra) AS SoBanTra, SUM(HoaDon) AS SoHoaDon,
-                       SUM(Tre) AS PhatTre, SUM(Hong) AS PhatHong, SUM(Mat) AS PhatMat,
-                       SUM(Tre + Hong + Mat) AS TongThu
-                FROM GiaoDich GROUP BY Ngay ORDER BY Ngay DESC;
-
-                -- Đếm độc giả một lần trong tháng dù mượn nhiều phiếu.
-                SELECT DATEFROMPARTS(YEAR(NgayMuon),MONTH(NgayMuon),1) AS Thang,
-                       COUNT(DISTINCT MaDG) AS SoDocGia
-                FROM dbo.PhieuMuon WHERE NgayMuon BETWEEN @TuNgay AND @DenNgay
-                GROUP BY YEAR(NgayMuon),MONTH(NgayMuon);
-
-                SELECT TOP (10) v.MaDauSach,v.TenSach,l.TenTL,COUNT(*) AS LuotMuon
-                FROM dbo.v_LuotMuon v JOIN dbo.DauSach s ON s.MaDauSach=v.MaDauSach
-                JOIN dbo.TheLoai l ON l.MaTL=s.MaTL
-                WHERE v.NgayMuon BETWEEN @TuNgay AND @DenNgay
-                GROUP BY v.MaDauSach,v.TenSach,l.TenTL ORDER BY LuotMuon DESC,v.MaDauSach;
-
-                -- Khôi phục hạn trả trước các lần gia hạn sau ngày chốt.
-                SELECT v.MaDG,v.HoTen,d.DienThoai,v.MaPM,v.MaBanSao,v.TenSach,h.HanTra,
-                       DATEDIFF(day,h.HanTra,@DenNgay) AS NgayTre,
-                       DATEDIFF(day,h.HanTra,@DenNgay)*v.TreMoiNgay AS TamTinh
-                FROM dbo.v_LuotMuon v JOIN dbo.DocGia d ON d.MaDG=v.MaDG
-                OUTER APPLY (SELECT TOP (1) g.HanCu FROM dbo.GiaHan g
-                             WHERE g.MaCT=v.MaCT AND g.NgayGiaHan>@DenNgay ORDER BY g.LanThu) a
-                CROSS APPLY (VALUES(COALESCE(a.HanCu,v.HanTra))) h(HanTra)
-                WHERE v.NgayMuon<=@DenNgay AND (v.NgayTra IS NULL OR v.NgayTra>@DenNgay)
-                  AND h.HanTra<@DenNgay ORDER BY NgayTre DESC,v.MaCT;
-
-                SELECT MaDauSach,TenSach,TongDangKy,SanSang,DangMuon,Hong,Mat,Ngung
-                FROM dbo.v_TonKho ORDER BY MaDauSach;
-
-                SELECT MaDG,HoTen,MaBanSao,TenSach,HanTra,NgayTra,SoNgayTre,TongPhat,
-                       CASE KetQua WHEN 'HONG' THEN N'Hỏng' WHEN 'MAT' THEN N'Mất' ELSE N'Tốt' END AS TinhTrang
-                FROM dbo.v_LuotMuon WHERE NgayTra BETWEEN @TuNgay AND @DenNgay AND SoNgayTre>0
-                ORDER BY NgayTra DESC,MaCT";
-            DataSet ds = ThucHien(sql, CommandType.Text,
-                new SqlParameter("@TuNgay", SqlDbType.Date) { Value = tuNgay.Date },
-                new SqlParameter("@DenNgay", SqlDbType.Date) { Value = denNgay.Date });
-            string[] tenBang = { "TheoNgay", "DocGiaThang", "MuonNhieu", "QuaHan", "TonKho", "TraTre" };
-            for (int i = 0; i < tenBang.Length; i++) ds.Tables[i].TableName = tenBang[i];
-            return ds;
-        }
-
-        private DataSet ThucHien(string lenh, CommandType loaiLenh, params SqlParameter[] thamSo)
-        {
-            using (SqlConnection cn = new SqlConnection(connectionString))
-            using (SqlCommand cmd = new SqlCommand(lenh, cn))
-            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            using (SHA256 sha = SHA256.Create())
             {
-                cn.Open();
-                const string sql = @"SET ANSI_NULLS ON;
-                                     SET ANSI_PADDING ON;
-                                     SET ANSI_WARNINGS ON;
-                                     SET ARITHABORT ON;
-                                     SET CONCAT_NULL_YIELDS_NULL ON;
-                                     SET QUOTED_IDENTIFIER ON;
-                                     SET NUMERIC_ROUNDABORT OFF;";
-                using (SqlCommand options = new SqlCommand(sql, cn))
-                    options.ExecuteNonQuery();
-                using (SqlCommand context = new SqlCommand("sys.sp_set_session_context", cn))
-                {
-                    context.CommandType = CommandType.StoredProcedure;
-                    context.Parameters.Add("@key", SqlDbType.NVarChar, 128).Value = "TenUser";
-                    context.Parameters.Add("@value", SqlDbType.NVarChar, 128).Value = tenUser;
-                    context.ExecuteNonQuery();
-                }
-
-                cmd.CommandType = loaiLenh;
-                cmd.Parameters.AddRange(thamSo);
-                DataSet ds = new DataSet();
-                da.Fill(ds);
-                return ds;
+                byte[] bam = sha.ComputeHash(Encoding.UTF8.GetBytes(matKhau));
+                StringBuilder sb = new StringBuilder();
+                foreach (byte b in bam)
+                    sb.Append(b.ToString("X2"));
+                return sb.ToString();
             }
         }
 
-        public static SqlParameter P(string ten, object giaTri)
+        public static object GiaTriHoacNull(string s)
         {
-            return new SqlParameter(ten, giaTri ?? DBNull.Value);
+            s = s.Trim();
+            return s == "" ? (object)DBNull.Value : s;
+        }
+
+        public static bool XacNhan(string noiDung)
+        {
+            return MessageBox.Show(noiDung, "Xác nhận", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+        }
+
+        public static void ThongBao(string noiDung)
+        {
+            MessageBox.Show(noiDung, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        public static void CanhBao(string noiDung)
+        {
+            MessageBox.Show(noiDung, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        public static void DinhDangLuoi(DataGridView dgv)
+        {
+            dgv.AllowUserToAddRows = false;
+            dgv.AllowUserToDeleteRows = false;
+            dgv.AllowUserToResizeRows = false;
+            dgv.ReadOnly = true;
+            dgv.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            dgv.MultiSelect = false;
+            dgv.RowHeadersVisible = false;
+            dgv.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            dgv.BackgroundColor = Color.White;
+            dgv.BorderStyle = BorderStyle.FixedSingle;
+            dgv.EnableHeadersVisualStyles = false;
+            dgv.ColumnHeadersDefaultCellStyle.BackColor = MauXanh;
+            dgv.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
+            dgv.ColumnHeadersDefaultCellStyle.SelectionBackColor = MauXanh;
+            dgv.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            dgv.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+            dgv.ColumnHeadersHeight = 32;
+            dgv.RowTemplate.Height = 26;
+        }
+
+        public static void DatCot(DataGridView dgv, string cot, string tieuDe, int doRong)
+        {
+            dgv.Columns[cot].HeaderText = tieuDe;
+            dgv.Columns[cot].FillWeight = doRong;
         }
     }
 }

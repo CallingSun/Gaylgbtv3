@@ -1,54 +1,131 @@
-# Quản lý thư viện – Đề 05
+# Quản Lí Thư Viện – Bài tập lớn Đề 05
 
-## Cài đặt
+Ứng dụng C# WinForms (.NET Framework 4.8) + ADO.NET + SQL Server. Cách tổ chức dựa trên giáo trình Lập trình .NET (lớp `Functions` dùng chung, mỗi chức năng một Form thiết kế bằng Designer) nhưng chỉnh cho chuẩn hơn: mọi câu SQL dùng tham số `SqlParameter`, nghiệp vụ mượn/trả dùng `SqlTransaction`, phân quyền kiểm tra ở từng thao tác.
 
-Cần SQL Server 2022 và một tài khoản Windows có quyền cài cơ sở dữ liệu. App mặc định kết nối CSDL QuanLyThuVien_De05_Moi trên instance .\SQLEXPRESS01 bằng Windows Authentication.
+## 1. Cài đặt
 
-- Chạy CaiDat.cmd một lần từ thư mục dự án để tạo CSDL và nạp dữ liệu mẫu. Có thể mở Database/De05_QuanLyThuVien_SQL2022.sql bằng SSMS và chạy file này thay thế.
-- Nếu dùng instance khác, truyền tên server làm đối số thứ hai và chỉnh Data Source trong App.config.
-- Mở QuanLyThuVien.sln trong Visual Studio với workload .NET desktop và .NET Framework 4.8, sau đó nhấn F5.
+1. **Tạo CSDL**: mở `Database\QLThuVien.sql` bằng SQL Server Management Studio rồi bấm **Execute (F5)**. Script tạo CSDL `QLThuVien_De05` gồm 14 bảng và đầy đủ dữ liệu mẫu.
+   Lưu ý: script sẽ xóa và tạo lại CSDL `QLThuVien_De05` nếu đã có.
+2. **Sửa chuỗi kết nối** trong `App.config` nếu SQL Server của bạn không phải `.\SQLEXPRESS`.
+3. Mở `QuanLyThuVien.sln` bằng Visual Studio, bấm **F5**.
+4. (Tùy chọn) Chạy `Database\KiemThu.sql` trong SSMS để kiểm tra các ràng buộc. Script tự hoàn tác dữ liệu thử.
 
-## Tài khoản demo
+## 2. Tài khoản mẫu
 
-| Tài khoản | Vai trò |
+Mật khẩu chung: **123456**
+
+| Tên đăng nhập | Vai trò | Được dùng |
+|---|---|---|
+| admin | Quản trị viên | Tất cả chức năng, nhân viên, tài khoản, biểu phí |
+| thuthu | Thủ thư | Độc giả, lập phiếu mượn, trả sách, gia hạn, thu phạt; xem sách và biểu phí |
+| bosung | Nhân viên bổ sung sách | Thể loại, đầu sách, bản sao |
+| thongke | Cán bộ thống kê | Thống kê báo cáo; xem sách và biểu phí |
+
+Dữ liệu mẫu có sẵn:
+- 6 thể loại, 13 đầu sách, 28 bản sao;
+- 8 độc giả, gồm các trường hợp quá hạn, nợ phạt, thẻ hết hạn và thẻ bị khóa;
+- 17 phiếu mượn trải đều 5 tháng gần nhất, nên báo cáo có số liệu ngay.
+
+## 3. Cấu trúc dự án
+
+```
+Class\Functions.cs        Lớp dùng chung: kết nối, truy vấn, phân quyền, transaction
+Forms\frmDangNhap         Đăng nhập (mật khẩu băm SHA-256)
+Forms\frmMain             Form chính: menu và các nút chức năng
+Forms\frmTheLoai          Danh mục thể loại
+Forms\frmDauSach          Danh mục đầu sách (nút "Xem bản sao")
+Forms\frmBanSao           Danh mục bản sao (mã cá biệt)
+Forms\frmDocGia           Độc giả (thẻ thư viện)
+Forms\frmMucPhat          Mức phạt
+Forms\frmLapPhieuMuon     Lập phiếu mượn nhiều bản sao  (Transaction)
+Forms\frmTraSach          Trả sách một phần, báo hỏng/mất, gia hạn  (Transaction)
+Forms\frmTienPhat         Thu tiền phạt
+Forms\frmBaoCao           5 báo cáo thống kê dạng bảng, lọc theo khoảng ngày
+Forms\frmNhanVien         Nhân viên
+Forms\frmTaiKhoan         Tài khoản và phân quyền
+Database\QLThuVien.sql    Tạo 14 bảng + dữ liệu mẫu
+Database\KiemThu.sql      Kiểm thử ràng buộc
+Images\logo.png, logo.ico Logo
+```
+
+## 4. Lớp Functions
+
+| Hàm | Tác dụng |
 |---|---|
-| admin | Quản trị viên |
-| de05_thuthu | Thủ thư |
-| de05_bosung | Nhân viên bổ sung sách |
-| de05_thongke | Cán bộ thống kê |
+| `Connect()`, `Disconnect()` | Mở / đóng kết nối dùng chung `Conn` |
+| `GetDataToTable(sql, thamSo...)` | Chạy SELECT, trả về `DataTable` để đổ vào DataGridView |
+| `GetFieldValues(sql, thamSo...)` | Lấy một giá trị (ví dụ COUNT) |
+| `CheckKey(sql, thamSo...)` | Kiểm tra trùng mã |
+| `RunSql(sql, thamSo...)` | Chạy INSERT / UPDATE, trả về `true` nếu thành công |
+| `RunSqlDel(sql, thamSo...)` | Chạy DELETE, báo dễ hiểu khi vướng khóa ngoại (lỗi 547) |
+| `FillCombo(sql, cbo, ma, ten)` | Đổ dữ liệu vào ComboBox |
+| `RunSqlTran(tran, sql, ...)`, `GetFieldValuesTran(tran, sql, ...)` | Chạy lệnh bên trong `SqlTransaction`, không tự bắt lỗi để form Rollback |
+| `CoQuyen(cn)`, `KiemTraQuyen(cn)` | Phân quyền theo vai trò |
+| `MaHoaMatKhau(mk)` | Băm mật khẩu SHA-256 |
+| `DinhDangLuoi(dgv)`, `DatCot(...)` | Định dạng lưới thống nhất |
 
-Tài khoản **admin** dùng mật khẩu **123456** để demo. Ba tài khoản còn lại dùng mật khẩu **ThuVien@2026**. Đây là tài khoản trong bảng TaiKhoan. Ứng dụng xác thực bằng PBKDF2 SHA-256 với salt riêng từng tài khoản.
+Ví dụ một câu lệnh có tham số:
 
-## Menu và sách
+```csharp
+Functions.RunSql("UPDATE TheLoai SET TenTL = @Ten WHERE MaTL = @Ma",
+    new SqlParameter("@Ten", txtTenTL.Text.Trim()),
+    new SqlParameter("@Ma", txtMaTL.Text));
+```
 
-- **Hệ thống → Tổng quan** hiển thị số đầu sách, bản sẵn sàng và bản đang mượn. Chọn **Đăng xuất** để đổi vai trò.
-- **Sách → Đầu sách và bản sao** cho phép Admin và Nhân viên bổ sung tìm, lọc, thêm, sửa và cho ngừng sử dụng. Thủ thư và Cán bộ thống kê truy cập **Tra cứu sách**.
-- **Sách → Thể loại** cho phép thêm, sửa, ngừng sử dụng, tìm theo tên và lọc theo trạng thái.
-- Trong trang đầu sách, chọn **Bản sao** để xem từng cuốn theo mã cá biệt. Khi thêm bản sao, chọn trạng thái kho phù hợp. Phiếu mượn quản lý trạng thái đang mượn.
-- Sau khi cài, tìm **Nhà Giả Kim** để kiểm tra đầu sách mẫu và ba bản sao. Dùng một tài khoản tra cứu để kiểm tra quyền đọc, sau đó đổi sang de05_bosung để kiểm tra quyền cập nhật.
+Các form danh mục chạy theo một luồng chung:
+- **Chỉ xem**: ô nhập bị khóa. Chọn dòng nào trên lưới thì thông tin dòng đó hiện lên.
+- **Thêm** hoặc **Sửa**: mở ô nhập và khóa lưới.
+- **Lưu**: ghi vào CSDL. **Bỏ qua**: hủy, quay lại chế độ xem.
+- **Xóa**: hỏi xác nhận trước khi xóa.
 
-## Hóa đơn và doanh thu
+## 5. Phân quyền ở tầng xử lý
 
-- **Phiếu mượn** và **Phiếu trả** cho phép Admin, Thủ thư và Cán bộ thống kê tra cứu, xem chi tiết và in phiếu 0 đ từ dữ liệu đã ghi nhận. Tìm theo mã phiếu, thẻ, tên độc giả, tên sách hoặc mã bản sao. Mỗi lần trả có một phiếu riêng, kể cả khi trả một phần.
-- **Doanh thu và lượt mượn trả** có bảy tab. Mặc định kỳ báo cáo bắt đầu từ ngày 01/01 năm nay đến hôm nay. Tab Doanh thu chỉ tính tiền phạt thực thu. Hai tab Mượn trả theo ngày và theo tháng đếm số phiếu và số bản sao theo ngày mượn hoặc ngày trả tương ứng. Mỗi độc giả mượn được đếm một lần trong tháng, chỉ xét các ngày thuộc kỳ đã chọn.
-- **Top 10 sách** xếp theo lượt mượn trong kỳ. **Quá hạn cuối kỳ** tính các bản chưa trả vào cuối ngày chốt, kể cả sách mượn từ kỳ trước. **Kho hiện tại** luôn phản ánh thời điểm xem. **Đã trả trễ** chỉ liệt kê sách trả sau hạn và có ngày trả nằm trong kỳ. Tiền phạt trên tab này có thể chưa thu.
-- Ví dụ với thẻ DEMO_PHAT, tìm Nhà Giả Kim rồi bấm **In phiếu**. Phiếu vẫn có đủ hai bản sao. Phí mượn trả là 0 đ, các khoản phạt hỏng và mất sách có biên lai riêng.
+Menu được ẩn theo vai trò, nhưng **mỗi thao tác vẫn kiểm tra quyền trước khi chạy SQL**:
 
-- **Hóa đơn và doanh thu → Hóa đơn tiền phạt** cho phép Admin, Thủ thư và Cán bộ thống kê tìm theo độc giả, sách hoặc mã hóa đơn, lọc trạng thái và xem chi tiết. Mặc định chỉ hiện khoản chưa thu. Nhấn **Hiện tất cả** để xóa bộ lọc. Gõ `PM1` để tìm theo phiếu mượn hoặc `HD1` để tìm theo mã hóa đơn. Tổng đã thu và chưa thu chỉ tính các dòng đang hiển thị. Admin và Thủ thư được xác nhận thu tiền. Chỉ hóa đơn đã thu mới in được biên lai.
-- Mỗi khoản phạt có một mã hóa đơn chính là `TienPhat.MaCT`. Một phiếu trả có thể gồm nhiều quyển được thanh toán khác ngày. Tách theo từng khoản giúp ghi nhận đúng ngày và người thu qua `usp_ThuPhat`, đồng thời chặn thu trùng.
-- **Hóa đơn và doanh thu → Doanh thu và lượt mượn trả** dành cho Admin và Cán bộ thống kê. Chọn khoảng ngày để xem tổng tiền đã thu theo ngày, gồm phạt trễ, hỏng và mất. Cả hai ngày đầu và cuối đều tính theo `NgayThu`. Khoản chưa thu và tiền tạm tính trước khi trả sách không tính vào doanh thu.
-- Nhân viên bổ sung sách không có quyền vào các màn hình này. Ứng dụng kiểm tra quyền trong lớp `Functions` và kiểm tra lại tài khoản bằng `usp_KiemTraQuyen` trên SQL Server.
+```csharp
+private void btnLapPhieu_Click(object sender, EventArgs e)
+{
+    if (!Functions.KiemTraQuyen("MUONTRA")) return;   // Nhân viên bổ sung sách bị chặn tại đây
+    ...
+}
+```
 
-### Chạy thử
+## 6. Transaction trong nghiệp vụ mượn
 
-1. Nếu chưa có tiền phạt và cần dữ liệu minh họa, có thể chạy riêng `Database/DemoThuPhat.sql` trong cửa sổ mới của SSMS trên đúng máy chủ. Script ghi vào CSDL, thêm thẻ `DEMO_PHAT`, hai bản sao riêng và giao dịch mượn, trả, thu. Thống kê sẽ bao gồm dữ liệu này. Chạy lại khi đã có thẻ sẽ giữ nguyên dữ liệu.
-2. Nhấn F5, đăng nhập bằng `admin`, mở **Hóa đơn và doanh thu → Hóa đơn tiền phạt**, nhấn **Hiện tất cả** và tìm `DEMO_PHAT`. Với mức phạt ban đầu, sách hỏng đã thu 30.000 đ, sách mất chưa thu 100.000 đ. Chọn dòng đã thu để xem trước biên lai. Có thể chọn Microsoft Print to PDF khi in.
-3. Chọn dòng chưa thu và bấm **Thu tiền**. Sau khi xác nhận, nút thu bị khóa cho dòng đó. Mở **Hóa đơn và doanh thu → Doanh thu và lượt mượn trả → Hôm nay** để đối chiếu số tiền đã thu. Nếu thu cả hai khoản trong cùng ngày và không có giao dịch khác, tổng là 130.000 đ.
+```csharp
+SqlTransaction tran = Functions.Conn.BeginTransaction();
+try
+{
+    // Thêm PhieuMuon, lấy MaPM
+    foreach (bản sao đã chọn)
+    {
+        // Chỉ đổi sang "Đang mượn" nếu bản sao còn "Sẵn sàng"
+        if (Functions.RunSqlTran(tran, "UPDATE BanSao ... AND TrangThai = N'Sẵn sàng'", ...) == 0)
+            throw new Exception("Bản sao không còn sẵn sàng");
+        // Thêm ChiTietMuon
+    }
+    tran.Commit();
+}
+catch (Exception ex)
+{
+    tran.Rollback();   // Một cuốn lỗi thì hủy cả phiếu
+}
+```
 
-## Tích hợp các phần của nhóm
+Trả sách và gia hạn làm theo cùng cách. Ngoài ra CSDL còn hai lớp chặn:
 
-Các lớp Form/UserControl xử lý sự kiện và nhập liệu. Lớp Functions dùng ADO.NET với SqlConnection, SqlCommand, SqlDataAdapter và tham số SQL. Các thủ tục SQL kiểm tra tài khoản hoạt động và quyền của vai trò trước khi thao tác. Khi tích hợp một mục menu, kiểm tra quyền trong hàm xử lý hoặc tầng nghiệp vụ trước khi gọi cơ sở dữ liệu.
+- Chỉ mục `UX_BanSaoDangMuon` không cho một bản sao có hai lượt mượn chưa trả.
+- Khóa chính `ChiTietTra(MaCT)` không cho trả một lượt mượn hai lần.
 
-Script cơ sở dữ liệu giữ 14 bảng cùng thủ tục mượn, trả, gia hạn, thu phạt, báo cáo và các danh mục cho nhóm tích hợp. Tồn kho báo cáo là tồn tại thời điểm xem. Luồng mượn, trả và gia hạn dùng transaction. SQL giữ chỉ mục duy nhất trên các lượt mượn chưa đóng để chặn việc mượn trùng bản sao.
+## 7. Kịch bản demo nhanh
 
-Các màn hình quản trị tài khoản, độc giả, lập giao dịch mượn/trả, gia hạn và mức phạt thuộc các phần tích hợp của nhóm.
+1. Đăng nhập **bosung**: mở *Danh mục → Đầu sách*, chọn "Nhà Giả Kim" → **Xem bản sao**. Có 3 bản: 01 sẵn sàng, 02 đang mượn, 03 sẵn sàng. Menu Mượn trả bị ẩn.
+2. Đăng nhập **thuthu** → *Mượn trả → Lập phiếu mượn*:
+   - Thẻ `DG02` (hoặc `DG08`) bị từ chối vì đang có sách quá hạn.
+   - Thẻ `DG05` bị từ chối vì còn tiền phạt chưa nộp.
+   - Thẻ `DG03` bị từ chối vì thẻ hết hạn, `DG07` vì thẻ bị khóa.
+   - Thẻ `DG04` hợp lệ. Tìm "Nhà Giả Kim": chỉ còn 01 và 03 (bản 02 đang được DG01 mượn nên không hiện). Chọn cả hai, lập phiếu.
+   - Tìm lại "Nhà Giả Kim": hệ thống báo hết bản sao sẵn sàng.
+3. *Trả sách và gia hạn*: mở phiếu của DG04, tích **một** cuốn → Trả (trả một phần). Chọn cuốn còn lại → **Gia hạn** (bấm 3 lần: lần 3 bị từ chối).
+4. Mở phiếu của DG02 (quá hạn 6 ngày), tích cuốn → chọn tình trạng **Mất** → Trả. Tiền phạt = 6 × 3.000 + 100.000 = 118.000 đ. Sang *Thu tiền phạt* để xác nhận thu (thu lần hai bị chặn). Khoản 9.000 đ của DG05 cũng đang chờ thu.
+5. Đăng nhập **thongke** → *Báo cáo*: xem lượt mượn theo tháng, sách mượn nhiều, quá hạn, tồn kho, trả trễ.

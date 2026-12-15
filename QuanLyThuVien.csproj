@@ -1,74 +1,139 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
-    <Configuration Condition="'$(Configuration)'==''">Debug</Configuration>
-    <Platform Condition="'$(Platform)'==''">AnyCPU</Platform>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
     <ProjectGuid>{CB9E5053-F006-4A78-A242-A4BAE496F756}</ProjectGuid>
     <OutputType>WinExe</OutputType>
     <RootNamespace>QuanLyThuVien</RootNamespace>
     <AssemblyName>QuanLyThuVien</AssemblyName>
     <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
-    <OutputPath>bin\$(Configuration)\</OutputPath>
+    <FileAlignment>512</FileAlignment>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
-    <DebugSymbols Condition="'$(Configuration)'=='Debug'">true</DebugSymbols>
-    <Optimize Condition="'$(Configuration)'=='Release'">true</Optimize>
+    <ApplicationIcon>Images\logo.ico</ApplicationIcon>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="System.Configuration" />
-    <None Include="App.config" />
     <Reference Include="System" />
+    <Reference Include="System.Configuration" />
     <Reference Include="System.Core" />
     <Reference Include="System.Data" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Xml" />
+  </ItemGroup>
+  <ItemGroup>
     <Compile Include="Program.cs" />
-    <Compile Include="Class\*.cs" />
-    <Compile Include="Forms\BienLai.cs" />
-    <Compile Include="Forms\FrmBanSao.cs">
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Class\Functions.cs" />
+    <Compile Include="Forms\frmDangNhap.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\FrmMain.cs">
+    <Compile Include="Forms\frmDangNhap.Designer.cs">
+      <DependentUpon>frmDangNhap.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\frmMain.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\FrmSach.cs">
+    <Compile Include="Forms\frmMain.Designer.cs">
+      <DependentUpon>frmMain.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\frmTheLoai.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\TrangDoanhThu.cs" />
-    <Compile Include="Forms\TrangHoaDon.cs" />
-    <Compile Include="Forms\TrangPhieu.cs" />
-    <Compile Include="Forms\InPhieu.cs" />
-    <Compile Include="QuanLyThuVien_BanNhom\Forms\FrmDocGia.cs">
-      <Link>Forms\FrmDocGia.cs</Link>
+    <Compile Include="Forms\frmTheLoai.Designer.cs">
+      <DependentUpon>frmTheLoai.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\frmDauSach.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="QuanLyThuVien_BanNhom\Forms\FrmNhanVien.cs">
-      <Link>Forms\FrmNhanVien.cs</Link>
+    <Compile Include="Forms\frmDauSach.Designer.cs">
+      <DependentUpon>frmDauSach.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\frmBanSao.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="QuanLyThuVien_BanNhom\Forms\TrangDocGia.cs">
-      <Link>Forms\TrangDocGia.cs</Link>
-      <SubType>UserControl</SubType>
+    <Compile Include="Forms\frmBanSao.Designer.cs">
+      <DependentUpon>frmBanSao.cs</DependentUpon>
     </Compile>
-    <Compile Include="QuanLyThuVien_BanNhom\Forms\TrangNhanVien.cs">
-      <Link>Forms\TrangNhanVien.cs</Link>
-      <SubType>UserControl</SubType>
-    </Compile>
-    <Compile Include="Forms\TrangSach.cs">
-      <SubType>UserControl</SubType>
-    </Compile>
-    <Compile Include="Forms\TrangTheLoai.cs">
-      <SubType>UserControl</SubType>
-    </Compile>
-    <Compile Include="Forms\FrmLogin.cs">
+    <Compile Include="Forms\frmDocGia.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\FrmLogin.Designer.cs">
-      <DependentUpon>FrmLogin.cs</DependentUpon>
+    <Compile Include="Forms\frmDocGia.Designer.cs">
+      <DependentUpon>frmDocGia.cs</DependentUpon>
     </Compile>
-    <Content Include="Assets\*.png">
+    <Compile Include="Forms\frmMucPhat.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\frmMucPhat.Designer.cs">
+      <DependentUpon>frmMucPhat.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\frmLapPhieuMuon.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\frmLapPhieuMuon.Designer.cs">
+      <DependentUpon>frmLapPhieuMuon.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\frmTraSach.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\frmTraSach.Designer.cs">
+      <DependentUpon>frmTraSach.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\frmTienPhat.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\frmTienPhat.Designer.cs">
+      <DependentUpon>frmTienPhat.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\frmBaoCao.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\frmBaoCao.Designer.cs">
+      <DependentUpon>frmBaoCao.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\frmNhanVien.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\frmNhanVien.Designer.cs">
+      <DependentUpon>frmNhanVien.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\frmTaiKhoan.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\frmTaiKhoan.Designer.cs">
+      <DependentUpon>frmTaiKhoan.cs</DependentUpon>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="App.config" />
+    <None Include="Database\QLThuVien.sql" />
+    <None Include="Database\KiemThu.sql" />
+    <Content Include="Images\logo.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <None Include="Database\*.sql" />
+    <Content Include="Images\logo.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>
