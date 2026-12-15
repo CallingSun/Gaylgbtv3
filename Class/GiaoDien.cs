@@ -2,6 +2,7 @@ using System;
 using System.Data.SqlClient;
 using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Windows.Forms;
 
@@ -75,6 +76,74 @@ namespace QuanLyThuVien
         {
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = field, DataPropertyName = field,
                 HeaderText = title, FillWeight = weight, MinimumWidth = 45 });
+        }
+
+        public static string Tien(decimal soTien)
+        {
+            return soTien.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + " đ";
+        }
+
+        public static void CotTien(DataGridView grid, string field, string title, int weight)
+        {
+            Cot(grid, field, title, weight);
+            var style = grid.Columns[field].DefaultCellStyle;
+            style.Alignment = DataGridViewContentAlignment.MiddleRight;
+            style.FormatProvider = CultureInfo.GetCultureInfo("vi-VN");
+            style.Format = "N0";
+            style.Padding = new Padding(0, 0, 8, 0);
+            grid.Columns[field].HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
+        }
+
+        public static void TruongNhap(TableLayoutPanel panel, int dong, string nhan, Control ctrl)
+        {
+            panel.Controls.Add(Nhan(nhan), 0, dong);
+            ctrl.Dock = DockStyle.Fill;
+            panel.Controls.Add(ctrl, 1, dong);
+        }
+
+        public static void TruongLoc(FlowLayoutPanel flow, string nhan, Control ctrl)
+        {
+            FlowLayoutPanel field = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.TopDown,
+                Width = ctrl.Width + 10,
+                Height = 72
+            };
+            field.Controls.Add(Nhan(nhan));
+            field.Controls.Add(ctrl);
+            flow.Controls.Add(field);
+        }
+
+        public static string ChuoiHoacNull(string giaTri)
+        {
+            if (string.IsNullOrWhiteSpace(giaTri))
+                return null;
+            return giaTri.Trim();
+        }
+
+        public static bool DienThoaiHopLe(string sdt)
+        {
+            if (sdt.Length < 9 || sdt.Length > 15)
+                return false;
+            foreach (char c in sdt)
+            {
+                if (c < '0' || c > '9')
+                    return false;
+            }
+            return true;
+        }
+
+        public static bool EmailHopLe(string email)
+        {
+            if (email.IndexOf(' ') >= 0)
+                return false;
+            int viTriAt = email.IndexOf('@');
+            if (viTriAt <= 0 || email.LastIndexOf('@') != viTriAt)
+                return false;
+            int viTriCham = email.LastIndexOf('.');
+            if (viTriCham <= viTriAt + 1 || viTriCham >= email.Length - 1)
+                return false;
+            return true;
         }
 
         public static void BaoLoi(IWin32Window owner, Exception ex)

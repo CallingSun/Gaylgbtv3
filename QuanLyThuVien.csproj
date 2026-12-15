@@ -3,20 +3,72 @@
     <Configuration Condition="'$(Configuration)'==''">Debug</Configuration>
     <Platform Condition="'$(Platform)'==''">AnyCPU</Platform>
     <ProjectGuid>{CB9E5053-F006-4A78-A242-A4BAE496F756}</ProjectGuid>
-    <OutputType>WinExe</OutputType><RootNamespace>QuanLyThuVien</RootNamespace>
-    <AssemblyName>QuanLyThuVien</AssemblyName><TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
-    <OutputPath>bin\$(Configuration)\</OutputPath><AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>QuanLyThuVien</RootNamespace>
+    <AssemblyName>QuanLyThuVien</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <OutputPath>bin\$(Configuration)\</OutputPath>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
     <DebugSymbols Condition="'$(Configuration)'=='Debug'">true</DebugSymbols>
     <Optimize Condition="'$(Configuration)'=='Release'">true</Optimize>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="System.Configuration"/>
-    <None Include="App.config"/>
-    <Reference Include="System"/><Reference Include="System.Core"/><Reference Include="System.Data"/>
-    <Reference Include="System.Drawing"/><Reference Include="System.Windows.Forms"/><Reference Include="System.Xml"/>
-    <Compile Include="Program.cs"/><Compile Include="Class\*.cs"/><Compile Include="Forms\*.cs" Exclude="Forms\FrmLogin.cs;Forms\FrmLogin.Designer.cs"/><Compile Include="Forms\FrmLogin.cs"><SubType>Form</SubType></Compile><Compile Include="Forms\FrmLogin.Designer.cs"><DependentUpon>FrmLogin.cs</DependentUpon></Compile>
-    <Content Include="Assets\*.png"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
-    <None Include="Database\*.sql"/>
+    <Reference Include="System.Configuration" />
+    <None Include="App.config" />
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Xml" />
+    <Compile Include="Program.cs" />
+    <Compile Include="Class\*.cs" />
+    <Compile Include="Forms\BienLai.cs" />
+    <Compile Include="Forms\FrmBanSao.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\FrmMain.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\FrmSach.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\TrangDoanhThu.cs" />
+    <Compile Include="Forms\TrangHoaDon.cs" />
+    <Compile Include="Forms\TrangPhieu.cs" />
+    <Compile Include="Forms\InPhieu.cs" />
+    <Compile Include="QuanLyThuVien_BanNhom\Forms\FrmDocGia.cs">
+      <Link>Forms\FrmDocGia.cs</Link>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="QuanLyThuVien_BanNhom\Forms\FrmNhanVien.cs">
+      <Link>Forms\FrmNhanVien.cs</Link>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="QuanLyThuVien_BanNhom\Forms\TrangDocGia.cs">
+      <Link>Forms\TrangDocGia.cs</Link>
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="QuanLyThuVien_BanNhom\Forms\TrangNhanVien.cs">
+      <Link>Forms\TrangNhanVien.cs</Link>
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Forms\TrangSach.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Forms\TrangTheLoai.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Forms\FrmLogin.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\FrmLogin.Designer.cs">
+      <DependentUpon>FrmLogin.cs</DependentUpon>
+    </Compile>
+    <Content Include="Assets\*.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <None Include="Database\*.sql" />
   </ItemGroup>
-  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets"/>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

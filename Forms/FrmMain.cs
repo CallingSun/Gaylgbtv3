@@ -33,6 +33,31 @@ namespace QuanLyThuVien
                 menu.Items.Add(sach);
             }
 
+            if (db.CoQuyen("DOCGIA"))
+            {
+                ToolStripMenuItem docGia = new ToolStripMenuItem("Độc giả");
+                docGia.DropDownItems.Add(new ToolStripMenuItem("Quản lý độc giả", null, mnuDocGia_Click));
+                menu.Items.Add(docGia);
+            }
+
+            if (db.CoQuyen("QUANTRI"))
+            {
+                ToolStripMenuItem nhanVien = new ToolStripMenuItem("Nhân viên");
+                nhanVien.DropDownItems.Add(new ToolStripMenuItem("Quản lý nhân viên", null, mnuNhanVien_Click));
+                menu.Items.Add(nhanVien);
+            }
+
+            if (db.CoQuyen("XEMPHI"))
+            {
+                var taiChinh = new ToolStripMenuItem("Hóa đơn và doanh thu");
+                taiChinh.DropDownItems.Add("Phiếu mượn", null, delegate { MoPhieu(false); });
+                taiChinh.DropDownItems.Add("Phiếu trả", null, delegate { MoPhieu(true); });
+                taiChinh.DropDownItems.Add("Hóa đơn tiền phạt", null, mnuHoaDon_Click);
+                if (db.CoQuyen("BAOCAO"))
+                    taiChinh.DropDownItems.Add("Doanh thu và lượt mượn trả", null, mnuDoanhThu_Click);
+                menu.Items.Add(taiChinh);
+            }
+
             MainMenuStrip = menu;
             Controls.Add(content);
             Controls.Add(menu);
@@ -62,6 +87,44 @@ namespace QuanLyThuVien
                 db.KiemTraQuyen("BOSUNG");
                 MoTrang(new TrangTheLoai(db));
             }
+            catch (Exception ex) { GiaoDien.BaoLoi(this, ex); }
+        }
+
+        private void mnuDocGia_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                db.KiemTraQuyen("DOCGIA");
+                MoTrang(new TrangDocGia(db));
+            }
+            catch (Exception ex) { GiaoDien.BaoLoi(this, ex); }
+        }
+
+        private void mnuNhanVien_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                db.KiemTraQuyen("QUANTRI");
+                MoTrang(new TrangNhanVien(db));
+            }
+            catch (Exception ex) { GiaoDien.BaoLoi(this, ex); }
+        }
+
+        private void MoPhieu(bool tra)
+        {
+            try { MoTrang(new TrangPhieu(db, tra)); }
+            catch (Exception ex) { GiaoDien.BaoLoi(this, ex); }
+        }
+
+        private void mnuHoaDon_Click(object sender, EventArgs e)
+        {
+            try { MoTrang(new TrangHoaDon(db)); }
+            catch (Exception ex) { GiaoDien.BaoLoi(this, ex); }
+        }
+
+        private void mnuDoanhThu_Click(object sender, EventArgs e)
+        {
+            try { MoTrang(new TrangDoanhThu(db)); }
             catch (Exception ex) { GiaoDien.BaoLoi(this, ex); }
         }
 
