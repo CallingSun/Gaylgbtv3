@@ -37,6 +37,22 @@
     <Compile Include="Forms\TrangHoaDon.cs" />
     <Compile Include="Forms\TrangPhieu.cs" />
     <Compile Include="Forms\InPhieu.cs" />
+    <Compile Include="QuanLyThuVien_BanNhom\Forms\FrmDocGia.cs">
+      <Link>Forms\FrmDocGia.cs</Link>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="QuanLyThuVien_BanNhom\Forms\FrmNhanVien.cs">
+      <Link>Forms\FrmNhanVien.cs</Link>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="QuanLyThuVien_BanNhom\Forms\TrangDocGia.cs">
+      <Link>Forms\TrangDocGia.cs</Link>
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="QuanLyThuVien_BanNhom\Forms\TrangNhanVien.cs">
+      <Link>Forms\TrangNhanVien.cs</Link>
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="Forms\TrangSach.cs">
       <SubType>UserControl</SubType>
     </Compile>

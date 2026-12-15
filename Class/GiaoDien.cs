@@ -94,6 +94,58 @@ namespace QuanLyThuVien
             grid.Columns[field].HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
         }
 
+        public static void TruongNhap(TableLayoutPanel panel, int dong, string nhan, Control ctrl)
+        {
+            panel.Controls.Add(Nhan(nhan), 0, dong);
+            ctrl.Dock = DockStyle.Fill;
+            panel.Controls.Add(ctrl, 1, dong);
+        }
+
+        public static void TruongLoc(FlowLayoutPanel flow, string nhan, Control ctrl)
+        {
+            FlowLayoutPanel field = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.TopDown,
+                Width = ctrl.Width + 10,
+                Height = 72
+            };
+            field.Controls.Add(Nhan(nhan));
+            field.Controls.Add(ctrl);
+            flow.Controls.Add(field);
+        }
+
+        public static string ChuoiHoacNull(string giaTri)
+        {
+            if (string.IsNullOrWhiteSpace(giaTri))
+                return null;
+            return giaTri.Trim();
+        }
+
+        public static bool DienThoaiHopLe(string sdt)
+        {
+            if (sdt.Length < 9 || sdt.Length > 15)
+                return false;
+            foreach (char c in sdt)
+            {
+                if (c < '0' || c > '9')
+                    return false;
+            }
+            return true;
+        }
+
+        public static bool EmailHopLe(string email)
+        {
+            if (email.IndexOf(' ') >= 0)
+                return false;
+            int viTriAt = email.IndexOf('@');
+            if (viTriAt <= 0 || email.LastIndexOf('@') != viTriAt)
+                return false;
+            int viTriCham = email.LastIndexOf('.');
+            if (viTriCham <= viTriAt + 1 || viTriCham >= email.Length - 1)
+                return false;
+            return true;
+        }
+
         public static void BaoLoi(IWin32Window owner, Exception ex)
         {
             Trace.TraceError(ex.ToString());

@@ -33,6 +33,20 @@ namespace QuanLyThuVien
                 menu.Items.Add(sach);
             }
 
+            if (db.CoQuyen("DOCGIA"))
+            {
+                ToolStripMenuItem docGia = new ToolStripMenuItem("Độc giả");
+                docGia.DropDownItems.Add(new ToolStripMenuItem("Quản lý độc giả", null, mnuDocGia_Click));
+                menu.Items.Add(docGia);
+            }
+
+            if (db.CoQuyen("QUANTRI"))
+            {
+                ToolStripMenuItem nhanVien = new ToolStripMenuItem("Nhân viên");
+                nhanVien.DropDownItems.Add(new ToolStripMenuItem("Quản lý nhân viên", null, mnuNhanVien_Click));
+                menu.Items.Add(nhanVien);
+            }
+
             if (db.CoQuyen("XEMPHI"))
             {
                 var taiChinh = new ToolStripMenuItem("Hóa đơn và doanh thu");
@@ -72,6 +86,26 @@ namespace QuanLyThuVien
             {
                 db.KiemTraQuyen("BOSUNG");
                 MoTrang(new TrangTheLoai(db));
+            }
+            catch (Exception ex) { GiaoDien.BaoLoi(this, ex); }
+        }
+
+        private void mnuDocGia_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                db.KiemTraQuyen("DOCGIA");
+                MoTrang(new TrangDocGia(db));
+            }
+            catch (Exception ex) { GiaoDien.BaoLoi(this, ex); }
+        }
+
+        private void mnuNhanVien_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                db.KiemTraQuyen("QUANTRI");
+                MoTrang(new TrangNhanVien(db));
             }
             catch (Exception ex) { GiaoDien.BaoLoi(this, ex); }
         }
