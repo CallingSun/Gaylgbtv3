@@ -35,11 +35,13 @@ namespace QuanLyThuVien
 
             if (db.CoQuyen("XEMPHI"))
             {
-                var thuPhat = new ToolStripMenuItem("Thu phạt");
-                thuPhat.DropDownItems.Add("Hóa đơn", null, mnuHoaDon_Click);
+                var taiChinh = new ToolStripMenuItem("Hóa đơn và doanh thu");
+                taiChinh.DropDownItems.Add("Phiếu mượn", null, delegate { MoPhieu(false); });
+                taiChinh.DropDownItems.Add("Phiếu trả", null, delegate { MoPhieu(true); });
+                taiChinh.DropDownItems.Add("Hóa đơn tiền phạt", null, mnuHoaDon_Click);
                 if (db.CoQuyen("BAOCAO"))
-                    thuPhat.DropDownItems.Add("Doanh thu", null, mnuDoanhThu_Click);
-                menu.Items.Add(thuPhat);
+                    taiChinh.DropDownItems.Add("Doanh thu và lượt mượn trả", null, mnuDoanhThu_Click);
+                menu.Items.Add(taiChinh);
             }
 
             MainMenuStrip = menu;
@@ -71,6 +73,12 @@ namespace QuanLyThuVien
                 db.KiemTraQuyen("BOSUNG");
                 MoTrang(new TrangTheLoai(db));
             }
+            catch (Exception ex) { GiaoDien.BaoLoi(this, ex); }
+        }
+
+        private void MoPhieu(bool tra)
+        {
+            try { MoTrang(new TrangPhieu(db, tra)); }
             catch (Exception ex) { GiaoDien.BaoLoi(this, ex); }
         }
 

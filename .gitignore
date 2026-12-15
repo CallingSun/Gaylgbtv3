@@ -1,0 +1,5 @@
+/obj/*
+/CaiDat.cmd
+**/.vs/
+**/bin/
+**/obj/

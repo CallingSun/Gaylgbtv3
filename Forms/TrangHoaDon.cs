@@ -9,7 +9,7 @@ namespace QuanLyThuVien
     {
         private readonly Functions db;
         private readonly DataGridView grid = GiaoDien.Luoi();
-        private readonly TextBox txtTim = new TextBox { Width = 215, MaxLength = 200 };
+        private readonly TextBox txtTim = new TextBox { Width = 195, MaxLength = 200 };
         private readonly ComboBox cboLoc = new ComboBox { Width = 135, DropDownStyle = ComboBoxStyle.DropDownList };
         private readonly Label lblDem = GiaoDien.Nhan("");
         private readonly Label lblPhieu = GiaoDien.Nhan("", 11, true);
@@ -34,16 +34,21 @@ namespace QuanLyThuVien
 
             var loc = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
             cboLoc.Items.AddRange(new[] { "Tất cả", "Chưa thu", "Đã thu" });
-            cboLoc.SelectedIndex = 0;
+            cboLoc.SelectedIndex = 1;
             Button taiLai = GiaoDien.Nut("Tải lại");
-            loc.Controls.AddRange(new Control[] { GiaoDien.Nhan("Mã HĐ, độc giả hoặc sách"), txtTim,
-                cboLoc, taiLai, lblDem });
+            Button tatCa = GiaoDien.Nut("Hiện tất cả");
+            loc.Controls.AddRange(new Control[] { GiaoDien.Nhan("HĐ, phiếu mượn, thẻ hoặc sách"), txtTim,
+                cboLoc, taiLai, tatCa });
             trang.Controls.Add(loc, 0, 1);
 
             GiaoDien.Cot(grid, "MaCT", "Mã HĐ", 70);
+            GiaoDien.Cot(grid, "MaPM", "Phiếu mượn", 102);
             GiaoDien.Cot(grid, "NgayTra", "Ngày trả", 105);
             GiaoDien.Cot(grid, "HoTen", "Độc giả", 165);
-            GiaoDien.Cot(grid, "TenSach", "Tên sách", 205);
+            GiaoDien.Cot(grid, "TenSach", "Tên sách", 155);
+            grid.Columns["TenSach"].DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.DisplayedCellsExceptHeaders;
+            grid.RowTemplate.MinimumHeight = 34;
             GiaoDien.CotTien(grid, "TongPhat", "Số tiền (đ)", 110);
             GiaoDien.Cot(grid, "TrangThai", "Trạng thái", 104);
             GiaoDien.Cot(grid, "NgayThu", "Ngày thu", 105);
@@ -62,13 +67,19 @@ namespace QuanLyThuVien
             trang.Controls.Add(chiTiet, 0, 3);
             var nut = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
             btnThu.Visible = db.CoQuyen("THUPHAT");
-            nut.Controls.AddRange(new Control[] { btnThu, btnIn });
+            nut.Controls.AddRange(new Control[] { btnThu, btnIn, lblDem });
             trang.Controls.Add(nut, 0, 4);
             Controls.Add(trang);
 
             txtTim.TextChanged += delegate { Loc(); };
             cboLoc.SelectedIndexChanged += delegate { Loc(); };
             taiLai.Click += delegate { TaiLai(); };
+            tatCa.Click += delegate
+            {
+                txtTim.Clear();
+                cboLoc.SelectedIndex = 0;
+                TaiLai();
+            };
             grid.SelectionChanged += delegate { HienChiTiet(); };
             grid.DataBindingComplete += delegate { HienChiTiet(); };
             btnThu.Click += btnThu_Click;
@@ -96,23 +107,32 @@ namespace QuanLyThuVien
             DataTable ketQua = hoaDon.Clone();
             foreach (DataRow dong in hoaDon.Rows)
             {
-                bool daThu = !dong.IsNull("NgayThu");
-                if ((cboLoc.SelectedIndex == 1 && daThu) || (cboLoc.SelectedIndex == 2 && !daThu))
+                bool daNop = !dong.IsNull("NgayThu");
+                if ((cboLoc.SelectedIndex == 1 && daNop) || (cboLoc.SelectedIndex == 2 && !daNop))
                     continue;
                 // Mã thẻ, mã bản sao và tên sách cũng có thể chỉ gồm chữ số.
                 if (timTheoMa)
                 {
-                    if ((int)dong["MaCT"] == ma || dong["MaDG"].ToString() == tim ||
+                    if ((int)dong["MaCT"] == ma || (int)dong["MaPM"] == ma || dong["MaDG"].ToString() == tim ||
                         dong["MaBanSao"].ToString() == tim || dong["TenSach"].ToString() == tim)
                         ketQua.ImportRow(dong);
                     continue;
                 }
                 string thongTin = dong["MaDG"] + " " + dong["HoTen"] + " " + dong["MaBanSao"] + " " + dong["TenSach"];
-                if (thongTin.IndexOf(tim, StringComparison.CurrentCultureIgnoreCase) >= 0)
+                if (tim.Equals("PM" + dong["MaPM"], StringComparison.OrdinalIgnoreCase) ||
+                    tim.Equals("HD" + dong["MaCT"], StringComparison.OrdinalIgnoreCase) ||
+                    thongTin.IndexOf(tim, StringComparison.CurrentCultureIgnoreCase) >= 0)
                     ketQua.ImportRow(dong);
             }
             grid.DataSource = ketQua;
-            lblDem.Text = ketQua.Rows.Count + " hóa đơn";
+            decimal daThu = 0, chuaThu = 0;
+            foreach (DataRow d in ketQua.Rows)
+            {
+                if (d.IsNull("NgayThu")) chuaThu += (decimal)d["TongPhat"];
+                else daThu += (decimal)d["TongPhat"];
+            }
+            lblDem.Text = ketQua.Rows.Count + " hóa đơn    •    Chưa thu " + GiaoDien.Tien(chuaThu)
+                + "    •    Đã thu " + GiaoDien.Tien(daThu);
             HienChiTiet();
         }
 
@@ -160,7 +180,13 @@ namespace QuanLyThuVien
             if (MessageBox.Show(this, hoi, "Thu tiền phạt", MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
 
-            try { db.ThuPhat(ma); }
+            try
+            {
+                db.ThuPhat(ma);
+                MessageBox.Show(this, "Đã thu " + GiaoDien.Tien((decimal)d["TongPhat"]) + " cho hóa đơn #" + ma + ".",
+                    "Thu tiền phạt", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                cboLoc.SelectedIndex = 0;
+            }
             catch (Exception ex) { GiaoDien.BaoLoi(this, ex); }
             TaiLai();
             foreach (DataGridViewRow row in grid.Rows)

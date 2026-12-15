@@ -93,6 +93,30 @@ namespace QuanLyThuVien
             return ThucHien("dbo." + thuTuc, CommandType.StoredProcedure, thamSo);
         }
 
+        public DataTable PhieuMuonTra(bool tra, int? maPhieu = null)
+        {
+            KiemTraQuyen("XEMPHI");
+            const string sql = @"
+                DECLARE @NV varchar(15);
+                EXEC dbo.usp_KiemTraQuyen 'XEMPHI', @NV OUTPUT;
+                SELECT CASE WHEN @Tra=1 THEN v.MaPT ELSE v.MaPM END AS MaPhieu,
+                       CASE WHEN @Tra=1 THEN v.NgayTra ELSE v.NgayMuon END AS NgayLap,
+                       v.MaPM, v.MaDG, v.HoTen, n.HoTen AS NhanVien, v.NgayMuon,
+                       v.MaBanSao, v.TenSach, v.HanTra, v.NgayTra,
+                       CASE v.KetQua WHEN 'HONG' THEN N'Hỏng' WHEN 'MAT' THEN N'Mất'
+                            WHEN 'TOT' THEN N'Tốt' ELSE N'Đang mượn' END AS KetQua,
+                       CAST(0 AS decimal(12,0)) AS Phi
+                FROM dbo.v_LuotMuon v
+                JOIN dbo.PhieuMuon m ON m.MaPM=v.MaPM
+                LEFT JOIN dbo.PhieuTra t ON t.MaPT=v.MaPT
+                JOIN dbo.NhanVien n ON n.MaNV=CASE WHEN @Tra=1 THEN t.MaNV ELSE m.MaNV END
+                WHERE (@Tra=0 AND (@Ma IS NULL OR v.MaPM=@Ma))
+                   OR (@Tra=1 AND v.MaPT IS NOT NULL AND (@Ma IS NULL OR v.MaPT=@Ma))
+                ORDER BY NgayLap DESC, MaPhieu DESC, v.MaCT";
+            return ThucHien(sql, CommandType.Text, P("@Tra", tra),
+                new SqlParameter("@Ma", SqlDbType.Int) { Value = (object)maPhieu ?? DBNull.Value }).Tables[0];
+        }
+
         // Mỗi dòng TienPhat tương ứng với một bản sao đã trả và một lần thu.
         public DataTable HoaDon(int? maCT = null)
         {
@@ -110,7 +134,7 @@ namespace QuanLyThuVien
                 JOIN dbo.v_LuotMuon v ON v.MaCT=f.MaCT
                 LEFT JOIN dbo.NhanVien n ON n.MaNV=f.MaNVThu
                 WHERE @MaCT IS NULL OR f.MaCT=@MaCT
-                ORDER BY v.NgayTra DESC, f.MaCT DESC";
+                ORDER BY CASE WHEN f.NgayThu IS NULL THEN 0 ELSE 1 END, v.MaPM DESC, f.MaCT DESC";
             var ma = new SqlParameter("@MaCT", SqlDbType.Int) { Value = (object)maCT ?? DBNull.Value };
             return ThucHien(sql, CommandType.Text, ma).Tables[0];
         }
@@ -121,7 +145,7 @@ namespace QuanLyThuVien
             Doc("usp_ThuPhat", P("@MaCT", maCT));
         }
 
-        public DataTable DoanhThu(DateTime tuNgay, DateTime denNgay)
+        public DataSet BaoCao(DateTime tuNgay, DateTime denNgay)
         {
             KiemTraQuyen("BAOCAO");
             if (tuNgay.Date > denNgay.Date || denNgay.Date > DateTime.Today)
@@ -131,16 +155,64 @@ namespace QuanLyThuVien
             const string sql = @"
                 DECLARE @NV varchar(15);
                 EXEC dbo.usp_KiemTraQuyen 'BAOCAO', @NV OUTPUT;
-                SELECT f.NgayThu, COUNT(*) AS SoHoaDon, SUM(f.PhatTre) AS PhatTre,
-                       SUM(CASE WHEN t.KetQua='HONG' THEN f.PhatSuCo ELSE 0 END) AS PhatHong,
-                       SUM(CASE WHEN t.KetQua='MAT' THEN f.PhatSuCo ELSE 0 END) AS PhatMat,
-                       SUM(f.PhatTre + f.PhatSuCo) AS TongThu
-                FROM dbo.TienPhat f JOIN dbo.ChiTietTra t ON t.MaCT=f.MaCT
-                WHERE f.NgayThu BETWEEN @TuNgay AND @DenNgay
-                GROUP BY f.NgayThu ORDER BY f.NgayThu DESC";
-            return ThucHien(sql, CommandType.Text,
+                -- Mỗi nghiệp vụ có ngày phát sinh riêng. Cộng theo ngày để tránh nhân số tiền.
+                WITH GiaoDich(Ngay, PhieuMuon, BanMuon, PhieuTra, BanTra, HoaDon, Tre, Hong, Mat) AS (
+                    SELECT p.NgayMuon, COUNT(DISTINCT p.MaPM), COUNT(*), 0, 0, 0, 0, 0, 0
+                    FROM dbo.PhieuMuon p JOIN dbo.ChiTietMuon c ON c.MaPM=p.MaPM
+                    WHERE p.NgayMuon BETWEEN @TuNgay AND @DenNgay GROUP BY p.NgayMuon
+                    UNION ALL
+                    SELECT p.NgayTra, 0, 0, COUNT(DISTINCT p.MaPT), COUNT(*), 0, 0, 0, 0
+                    FROM dbo.PhieuTra p JOIN dbo.ChiTietTra c ON c.MaPT=p.MaPT
+                    WHERE p.NgayTra BETWEEN @TuNgay AND @DenNgay GROUP BY p.NgayTra
+                    UNION ALL
+                    SELECT f.NgayThu, 0, 0, 0, 0, 1, f.PhatTre,
+                           CASE WHEN t.KetQua='HONG' THEN f.PhatSuCo ELSE 0 END,
+                           CASE WHEN t.KetQua='MAT' THEN f.PhatSuCo ELSE 0 END
+                    FROM dbo.TienPhat f JOIN dbo.ChiTietTra t ON t.MaCT=f.MaCT
+                    WHERE f.NgayThu BETWEEN @TuNgay AND @DenNgay
+                )
+                SELECT Ngay AS NgayThu, SUM(PhieuMuon) AS SoPhieuMuon, SUM(BanMuon) AS SoBanMuon,
+                       SUM(PhieuTra) AS SoPhieuTra, SUM(BanTra) AS SoBanTra, SUM(HoaDon) AS SoHoaDon,
+                       SUM(Tre) AS PhatTre, SUM(Hong) AS PhatHong, SUM(Mat) AS PhatMat,
+                       SUM(Tre + Hong + Mat) AS TongThu
+                FROM GiaoDich GROUP BY Ngay ORDER BY Ngay DESC;
+
+                -- Đếm độc giả một lần trong tháng dù mượn nhiều phiếu.
+                SELECT DATEFROMPARTS(YEAR(NgayMuon),MONTH(NgayMuon),1) AS Thang,
+                       COUNT(DISTINCT MaDG) AS SoDocGia
+                FROM dbo.PhieuMuon WHERE NgayMuon BETWEEN @TuNgay AND @DenNgay
+                GROUP BY YEAR(NgayMuon),MONTH(NgayMuon);
+
+                SELECT TOP (10) v.MaDauSach,v.TenSach,l.TenTL,COUNT(*) AS LuotMuon
+                FROM dbo.v_LuotMuon v JOIN dbo.DauSach s ON s.MaDauSach=v.MaDauSach
+                JOIN dbo.TheLoai l ON l.MaTL=s.MaTL
+                WHERE v.NgayMuon BETWEEN @TuNgay AND @DenNgay
+                GROUP BY v.MaDauSach,v.TenSach,l.TenTL ORDER BY LuotMuon DESC,v.MaDauSach;
+
+                -- Khôi phục hạn trả trước các lần gia hạn sau ngày chốt.
+                SELECT v.MaDG,v.HoTen,d.DienThoai,v.MaPM,v.MaBanSao,v.TenSach,h.HanTra,
+                       DATEDIFF(day,h.HanTra,@DenNgay) AS NgayTre,
+                       DATEDIFF(day,h.HanTra,@DenNgay)*v.TreMoiNgay AS TamTinh
+                FROM dbo.v_LuotMuon v JOIN dbo.DocGia d ON d.MaDG=v.MaDG
+                OUTER APPLY (SELECT TOP (1) g.HanCu FROM dbo.GiaHan g
+                             WHERE g.MaCT=v.MaCT AND g.NgayGiaHan>@DenNgay ORDER BY g.LanThu) a
+                CROSS APPLY (VALUES(COALESCE(a.HanCu,v.HanTra))) h(HanTra)
+                WHERE v.NgayMuon<=@DenNgay AND (v.NgayTra IS NULL OR v.NgayTra>@DenNgay)
+                  AND h.HanTra<@DenNgay ORDER BY NgayTre DESC,v.MaCT;
+
+                SELECT MaDauSach,TenSach,TongDangKy,SanSang,DangMuon,Hong,Mat,Ngung
+                FROM dbo.v_TonKho ORDER BY MaDauSach;
+
+                SELECT MaDG,HoTen,MaBanSao,TenSach,HanTra,NgayTra,SoNgayTre,TongPhat,
+                       CASE KetQua WHEN 'HONG' THEN N'Hỏng' WHEN 'MAT' THEN N'Mất' ELSE N'Tốt' END AS TinhTrang
+                FROM dbo.v_LuotMuon WHERE NgayTra BETWEEN @TuNgay AND @DenNgay AND SoNgayTre>0
+                ORDER BY NgayTra DESC,MaCT";
+            DataSet ds = ThucHien(sql, CommandType.Text,
                 new SqlParameter("@TuNgay", SqlDbType.Date) { Value = tuNgay.Date },
-                new SqlParameter("@DenNgay", SqlDbType.Date) { Value = denNgay.Date }).Tables[0];
+                new SqlParameter("@DenNgay", SqlDbType.Date) { Value = denNgay.Date });
+            string[] tenBang = { "TheoNgay", "DocGiaThang", "MuonNhieu", "QuaHan", "TonKho", "TraTre" };
+            for (int i = 0; i < tenBang.Length; i++) ds.Tables[i].TableName = tenBang[i];
+            return ds;
         }
 
         private DataSet ThucHien(string lenh, CommandType loaiLenh, params SqlParameter[] thamSo)
