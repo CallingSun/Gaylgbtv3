@@ -33,6 +33,15 @@ namespace QuanLyThuVien
                 menu.Items.Add(sach);
             }
 
+            if (db.CoQuyen("XEMPHI"))
+            {
+                var thuPhat = new ToolStripMenuItem("Thu phạt");
+                thuPhat.DropDownItems.Add("Hóa đơn", null, mnuHoaDon_Click);
+                if (db.CoQuyen("BAOCAO"))
+                    thuPhat.DropDownItems.Add("Doanh thu", null, mnuDoanhThu_Click);
+                menu.Items.Add(thuPhat);
+            }
+
             MainMenuStrip = menu;
             Controls.Add(content);
             Controls.Add(menu);
@@ -62,6 +71,18 @@ namespace QuanLyThuVien
                 db.KiemTraQuyen("BOSUNG");
                 MoTrang(new TrangTheLoai(db));
             }
+            catch (Exception ex) { GiaoDien.BaoLoi(this, ex); }
+        }
+
+        private void mnuHoaDon_Click(object sender, EventArgs e)
+        {
+            try { MoTrang(new TrangHoaDon(db)); }
+            catch (Exception ex) { GiaoDien.BaoLoi(this, ex); }
+        }
+
+        private void mnuDoanhThu_Click(object sender, EventArgs e)
+        {
+            try { MoTrang(new TrangDoanhThu(db)); }
             catch (Exception ex) { GiaoDien.BaoLoi(this, ex); }
         }
 

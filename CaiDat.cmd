@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "MAYCHU=.\SQLEXPRESS"
+set "MAYCHU=.\SQLEXPRESS01"
 if not "%~2"=="" set "MAYCHU=%~2"
 set "SQLCMD=sqlcmd"
 where sqlcmd >nul 2>nul

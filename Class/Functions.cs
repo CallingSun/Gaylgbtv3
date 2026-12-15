@@ -90,8 +90,63 @@ namespace QuanLyThuVien
 
         public DataSet Doc(string thuTuc, params SqlParameter[] thamSo)
         {
+            return ThucHien("dbo." + thuTuc, CommandType.StoredProcedure, thamSo);
+        }
+
+        // Mỗi dòng TienPhat tương ứng với một bản sao đã trả và một lần thu.
+        public DataTable HoaDon(int? maCT = null)
+        {
+            KiemTraQuyen("XEMPHI");
+            const string sql = @"
+                DECLARE @NV varchar(15);
+                EXEC dbo.usp_KiemTraQuyen 'XEMPHI', @NV OUTPUT;
+                SELECT f.MaCT, v.MaPM, v.MaPT, v.MaDG, v.HoTen, v.TenSach, v.MaBanSao,
+                       v.HanTra, v.NgayTra, f.SoNgayTre, f.PhatTre, f.PhatSuCo, v.TongPhat,
+                       CASE v.KetQua WHEN 'HONG' THEN N'Hỏng' WHEN 'MAT' THEN N'Mất'
+                            ELSE N'Tốt' END AS TinhTrangSach,
+                       CASE WHEN f.NgayThu IS NULL THEN N'Chưa thu' ELSE N'Đã thu' END AS TrangThai,
+                       f.NgayThu, n.HoTen AS NguoiThu
+                FROM dbo.TienPhat f
+                JOIN dbo.v_LuotMuon v ON v.MaCT=f.MaCT
+                LEFT JOIN dbo.NhanVien n ON n.MaNV=f.MaNVThu
+                WHERE @MaCT IS NULL OR f.MaCT=@MaCT
+                ORDER BY v.NgayTra DESC, f.MaCT DESC";
+            var ma = new SqlParameter("@MaCT", SqlDbType.Int) { Value = (object)maCT ?? DBNull.Value };
+            return ThucHien(sql, CommandType.Text, ma).Tables[0];
+        }
+
+        public void ThuPhat(int maCT)
+        {
+            KiemTraQuyen("THUPHAT");
+            Doc("usp_ThuPhat", P("@MaCT", maCT));
+        }
+
+        public DataTable DoanhThu(DateTime tuNgay, DateTime denNgay)
+        {
+            KiemTraQuyen("BAOCAO");
+            if (tuNgay.Date > denNgay.Date || denNgay.Date > DateTime.Today)
+                throw new InvalidOperationException("Chọn khoảng ngày hợp lệ đến hết hôm nay.");
+
+            // Tính theo ngày thu thực tế. Khoản chưa thu có NgayThu là NULL.
+            const string sql = @"
+                DECLARE @NV varchar(15);
+                EXEC dbo.usp_KiemTraQuyen 'BAOCAO', @NV OUTPUT;
+                SELECT f.NgayThu, COUNT(*) AS SoHoaDon, SUM(f.PhatTre) AS PhatTre,
+                       SUM(CASE WHEN t.KetQua='HONG' THEN f.PhatSuCo ELSE 0 END) AS PhatHong,
+                       SUM(CASE WHEN t.KetQua='MAT' THEN f.PhatSuCo ELSE 0 END) AS PhatMat,
+                       SUM(f.PhatTre + f.PhatSuCo) AS TongThu
+                FROM dbo.TienPhat f JOIN dbo.ChiTietTra t ON t.MaCT=f.MaCT
+                WHERE f.NgayThu BETWEEN @TuNgay AND @DenNgay
+                GROUP BY f.NgayThu ORDER BY f.NgayThu DESC";
+            return ThucHien(sql, CommandType.Text,
+                new SqlParameter("@TuNgay", SqlDbType.Date) { Value = tuNgay.Date },
+                new SqlParameter("@DenNgay", SqlDbType.Date) { Value = denNgay.Date }).Tables[0];
+        }
+
+        private DataSet ThucHien(string lenh, CommandType loaiLenh, params SqlParameter[] thamSo)
+        {
             using (SqlConnection cn = new SqlConnection(connectionString))
-            using (SqlCommand cmd = new SqlCommand("dbo." + thuTuc, cn))
+            using (SqlCommand cmd = new SqlCommand(lenh, cn))
             using (SqlDataAdapter da = new SqlDataAdapter(cmd))
             {
                 cn.Open();
@@ -112,7 +167,7 @@ namespace QuanLyThuVien
                     context.ExecuteNonQuery();
                 }
 
-                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.CommandType = loaiLenh;
                 cmd.Parameters.AddRange(thamSo);
                 DataSet ds = new DataSet();
                 da.Fill(ds);

@@ -2,6 +2,7 @@ using System;
 using System.Data.SqlClient;
 using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Windows.Forms;
 
@@ -75,6 +76,22 @@ namespace QuanLyThuVien
         {
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = field, DataPropertyName = field,
                 HeaderText = title, FillWeight = weight, MinimumWidth = 45 });
+        }
+
+        public static string Tien(decimal soTien)
+        {
+            return soTien.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + " đ";
+        }
+
+        public static void CotTien(DataGridView grid, string field, string title, int weight)
+        {
+            Cot(grid, field, title, weight);
+            var style = grid.Columns[field].DefaultCellStyle;
+            style.Alignment = DataGridViewContentAlignment.MiddleRight;
+            style.FormatProvider = CultureInfo.GetCultureInfo("vi-VN");
+            style.Format = "N0";
+            style.Padding = new Padding(0, 0, 8, 0);
+            grid.Columns[field].HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
         }
 
         public static void BaoLoi(IWin32Window owner, Exception ex)
